@@ -4,9 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.database import engine, Base, get_db
-from app.models import User
-from app.schemas import UserCreate, UserResponse, Token
+from app.models import User, Monitor
+from app.schemas import UserCreate, UserResponse, Token, MonitorCreate, MonitorResponse
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
+from typing import List
 
 app = FastAPI(title="PulseCheck API Core")
 
@@ -55,3 +56,53 @@ async def login(form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSessi
 @app.get("/auth/me", response_model=UserResponse)
 async def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+# --- MONITOR ROUTES ---
+
+@app.post("/monitors", response_model=MonitorResponse, status_code=status.HTTP_201_CREATED)
+async def create_monitor(
+        monitor_in: MonitorCreate,
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user)
+):
+    new_monitor = Monitor(
+        user_id=current_user.id,
+        name=monitor_in.name,
+        url=str(monitor_in.url),  # Pydantic HttpUrl object back to string
+        expected_status=monitor_in.expected_status
+    )
+    db.add(new_monitor)
+    await db.commit()
+    await db.refresh(new_monitor)
+    return new_monitor
+
+
+@app.get("/monitors", response_model=List[MonitorResponse])
+async def get_monitors(
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user)
+):
+    # fetch monitors the currently logged-in user
+    result = await db.execute(select(Monitor).where(Monitor.user_id == current_user.id))
+    return result.scalars().all()
+
+
+@app.delete("/monitors/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_monitor(
+        monitor_id: int,
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user)
+):
+    # check owner before deletion
+    result = await db.execute(
+        select(Monitor).where(Monitor.id == monitor_id, Monitor.user_id == current_user.id)
+    )
+    monitor = result.scalars().first()
+
+    if not monitor:
+        raise HTTPException(status_code=404, detail="Monitor not found")
+
+    await db.delete(monitor)
+    await db.commit()
+    return None
