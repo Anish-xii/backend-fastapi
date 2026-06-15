@@ -8,15 +8,28 @@ from app.models import User, Monitor
 from app.schemas import UserCreate, UserResponse, Token, MonitorCreate, MonitorResponse
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
 from typing import List
+from contextlib import asynccontextmanager
+import asyncio
+from app.worker import start_scheduler
 
-app = FastAPI(title="PulseCheck API Core")
 
-
-# Automatically generate database tables on startup (Fine for MVP development)
-@app.on_event("startup")
-async def startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # --- Execute before server starts taking requests ---
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+    # Launch the background worker in a separate asynchronous task
+    worker_task = asyncio.create_task(start_scheduler())
+
+    yield
+
+    # --- Execute when server is shutting down ---
+    worker_task.cancel()
+
+
+app = FastAPI(title="PulseCheck API Core", lifespan=lifespan)
+
 
 
 @app.post("/auth/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
