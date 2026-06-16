@@ -2,10 +2,11 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy import func
 
 from app.database import engine, Base, get_db
-from app.models import User, Monitor
-from app.schemas import UserCreate, UserResponse, Token, MonitorCreate, MonitorResponse
+from app.models import User, Monitor, Check
+from app.schemas import UserCreate, UserResponse, Token, MonitorCreate, MonitorResponse, CheckResponse, MonitorStats
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
 from typing import List
 from contextlib import asynccontextmanager
@@ -21,9 +22,7 @@ async def lifespan(app: FastAPI):
 
     # Launch the background worker in a separate asynchronous task
     worker_task = asyncio.create_task(start_scheduler())
-
     yield
-
     # --- Execute when server is shutting down ---
     worker_task.cancel()
 
@@ -119,3 +118,74 @@ async def delete_monitor(
     await db.delete(monitor)
     await db.commit()
     return None
+
+
+# --- ANALYTICS ROUTES ---
+
+@app.get("/monitors/{monitor_id}/checks", response_model=List[CheckResponse])
+async def get_monitor_checks(
+        monitor_id: int,
+        limit: int = 50,
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user)
+):
+    # 1. Verify the monitor belongs to the current user
+    monitor_result = await db.execute(
+        select(Monitor).where(Monitor.id == monitor_id, Monitor.user_id == current_user.id)
+    )
+    if not monitor_result.scalars().first():
+        raise HTTPException(status_code=404, detail="Monitor not found")
+
+    # 2. Fetch the latest checks, newest first
+    result = await db.execute(
+        select(Check)
+        .where(Check.monitor_id == monitor_id)
+        .order_by(Check.checked_at.desc())
+        .limit(limit)
+    )
+    checks = result.scalars().all()
+
+    # 3. Reverse the list so it goes Oldest -> Newest (for react dashboard).
+    return checks[::-1]
+
+
+@app.get("/monitors/{monitor_id}/stats", response_model=MonitorStats)
+async def get_monitor_stats(
+        monitor_id: int,
+        db: AsyncSession = Depends(get_db),
+        current_user: User = Depends(get_current_user)
+):
+    # 1. Verify ownership
+    monitor_result = await db.execute(
+        select(Monitor).where(Monitor.id == monitor_id, Monitor.user_id == current_user.id)
+    )
+    if not monitor_result.scalars().first():
+        raise HTTPException(status_code=404, detail="Monitor not found")
+
+    # 2. Calculate Total Checks
+    total_result = await db.execute(select(func.count(Check.id)).where(Check.monitor_id == monitor_id))
+    total_checks = total_result.scalar() or 0
+
+    if total_checks == 0:
+        return MonitorStats(total_checks=0, uptime_percentage=0.0, average_response_time_ms=0.0)
+
+    # 3. Calculate Successful Checks
+    up_result = await db.execute(
+        select(func.count(Check.id)).where(Check.monitor_id == monitor_id, Check.is_up == True)
+    )
+    up_checks = up_result.scalar() or 0
+
+    # 4. Calculate Average Response Time (Only for successful checks)
+    avg_result = await db.execute(
+        select(func.avg(Check.response_time_ms)).where(Check.monitor_id == monitor_id, Check.is_up == True)
+    )
+    avg_time = avg_result.scalar() or 0.0
+
+    # 5. Math time
+    uptime_percentage = (up_checks / total_checks) * 100
+
+    return MonitorStats(
+        total_checks=total_checks,
+        uptime_percentage=round(uptime_percentage, 2),
+        average_response_time_ms=round(avg_time, 2)
+    )

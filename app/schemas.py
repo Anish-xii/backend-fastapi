@@ -32,3 +32,18 @@ class MonitorResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+class CheckResponse(BaseModel):
+    id: int
+    is_up: bool
+    status_code: int | None
+    response_time_ms: int | None
+    checked_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class MonitorStats(BaseModel):
+    total_checks: int
+    uptime_percentage: float
+    average_response_time_ms: float
