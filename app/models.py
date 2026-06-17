@@ -1,5 +1,5 @@
 from datetime import datetime, UTC
-from sqlalchemy import String, DateTime, ForeignKey, Integer, Boolean
+from sqlalchemy import String, DateTime, ForeignKey, Integer, Boolean, Date, Float
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -23,6 +23,9 @@ class Monitor(Base):
     url: Mapped[str] = mapped_column(String(1024), nullable=False)
     expected_status: Mapped[int] = mapped_column(Integer, default=200)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    check_interval_mins: Mapped[int] = mapped_column(Integer, default=1)
+    next_check_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    daily_stats: Mapped[list["DailyStat"]] = relationship(back_populates="monitor", cascade="all, delete-orphan")
     # Relationship to User & Check-results
     user: Mapped["User"] = relationship(back_populates="monitors")
     checks: Mapped[list["Check"]] = relationship(back_populates="monitor", cascade="all, delete-orphan")
@@ -40,3 +43,15 @@ class Check(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
     # Relationship to Monitor
     monitor: Mapped["Monitor"] = relationship(back_populates="checks")
+
+
+class DailyStat(Base):
+    __tablename__ = "daily_stats"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    monitor_id: Mapped[int] = mapped_column(ForeignKey("monitors.id", ondelete="CASCADE"), index=True)
+    date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    uptime_percentage: Mapped[float] = mapped_column(Float, nullable=False)
+    average_response_time_ms: Mapped[float] = mapped_column(Float, nullable=False)
+    # Relation to Monitor
+    monitor: Mapped["Monitor"] = relationship(back_populates="daily_stats")
