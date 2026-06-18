@@ -36,8 +36,18 @@ class MonitorResponse(BaseModel):
     url: HttpUrl
     expected_status: int
     check_interval_mins: int
+    current_status: str
+    ssl_expires_at: datetime | None
     next_check_at: datetime
     created_at: datetime
+    class Config:
+        from_attributes = True
+
+class IncidentResponse(BaseModel):
+    id: int
+    started_at: datetime
+    resolved_at: datetime | None
+    cause: str
     class Config:
         from_attributes = True
 

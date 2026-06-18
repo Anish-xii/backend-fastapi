@@ -6,10 +6,10 @@ from sqlalchemy.future import select
 from sqlalchemy import func
 
 from app.database import engine, Base, get_db
-from app.models import User, Monitor, Check
+from app.models import User, Monitor, Check, Incident
 from app.schemas import (
     UserCreate, UserResponse, Token, MonitorCreate, MonitorResponse,
-    MonitorUpdate, PasswordUpdate, MonitorSummaryResponse, Chart24hItem, LatestCheckResponse
+    MonitorUpdate, PasswordUpdate, MonitorSummaryResponse, Chart24hItem, LatestCheckResponse, IncidentResponse
 )
 from app.auth import hash_password, verify_password, create_access_token, get_current_user
 from typing import List
@@ -148,6 +148,24 @@ async def delete_monitor(monitor_id: int, db: AsyncSession = Depends(get_db),
     await db.commit()
     return None
 
+@app.get("/monitors/{monitor_id}/incidents", response_model=List[IncidentResponse])
+async def get_monitor_incidents(
+    monitor_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # check user
+    monitor = await db.scalar(select(Monitor).where(Monitor.id == monitor_id, Monitor.user_id == current_user.id))
+    if not monitor:
+        raise HTTPException(status_code=404, detail="Monitor not found")
+
+    # all incidents for this monitor (newest first)
+    result = await db.execute(
+        select(Incident)
+        .where(Incident.monitor_id == monitor_id)
+        .order_by(Incident.started_at.desc())
+    )
+    return result.scalars().all()
 
 # --- ANALYTICS ROUTES ---
 @app.get("/monitors/{monitor_id}/summary", response_model=MonitorSummaryResponse)

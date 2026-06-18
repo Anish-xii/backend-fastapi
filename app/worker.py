@@ -1,25 +1,54 @@
 import asyncio
 import httpx
 import time
+import ssl
+import socket
+from urllib.parse import urlparse
 from sqlalchemy.future import select
 from sqlalchemy import func
 from app.database import AsyncSessionLocal
-from app.models import Monitor, Check, DailyStat
+from app.models import Monitor, Check, DailyStat, Incident
 from datetime import datetime, timedelta, UTC
 
+def get_ssl_expiry(url: str) -> datetime | None:
+    """Synchronous function to grab SSL certificate expiration date."""
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        return None
+    hostname = parsed.hostname
+    try:
+        context = ssl.create_default_context()
+        with socket.create_connection((hostname, 443), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=hostname) as ssock:
+                cert = ssock.getpeercert()
+                expiry = datetime.strptime(cert['notAfter'], "%b %d %H:%M:%S %Y %Z")
+                return expiry.replace(tzinfo=UTC)
+    except Exception:
+        return None
+
 async def ping_url(client: httpx.AsyncClient, monitor: Monitor, db_session):
-    """Hits a single URL, measures the response time, and saves it."""
     start_time = time.perf_counter()
     is_up = False
     status_code = None
+    error_msg = None
 
+    # 1. Grab SSL Data
+    ssl_expiry = await asyncio.to_thread(get_ssl_expiry, monitor.url)
+    if ssl_expiry:
+        monitor.ssl_expires_at = ssl_expiry
+
+    # 2. Ping the URL
     try:
         response = await client.get(monitor.url, timeout=10.0, follow_redirects=True)
         status_code = response.status_code
         if status_code == monitor.expected_status:
             is_up = True
-    except httpx.RequestError:
-        pass
+        else:
+            error_msg = f"Unexpected Status: {status_code}"
+    except httpx.ConnectTimeout:
+        error_msg = "Connection Timeout"
+    except httpx.RequestError as e:
+        error_msg = str(e)[:255]
 
     response_time_ms = int((time.perf_counter() - start_time) * 1000)
 
@@ -27,10 +56,32 @@ async def ping_url(client: httpx.AsyncClient, monitor: Monitor, db_session):
         monitor_id=monitor.id,
         is_up=is_up,
         status_code=status_code,
-        response_time_ms=response_time_ms
+        response_time_ms=response_time_ms if is_up else None,
+        error_message=error_msg
     )
     db_session.add(new_check)
+
+    # 4. STATE TRANSITION
+    if not is_up and monitor.current_status == "UP":
+        monitor.current_status = "DOWN"
+        new_incident = Incident(monitor_id=monitor.id, cause=error_msg or "Unknown Error")
+        db_session.add(new_incident)
+
+    elif is_up and monitor.current_status == "DOWN":
+        # when its up again
+        monitor.current_status = "UP"
+        active_incident_result = await db_session.execute(
+            select(Incident)
+            .where(Incident.monitor_id == monitor.id, Incident.resolved_at == None)
+            .order_by(Incident.started_at.desc())
+        )
+        active_incident = active_incident_result.scalars().first()
+        if active_incident:
+            active_incident.resolved_at = datetime.now(UTC)
+
+    # schedule next check
     monitor.next_check_at = datetime.now(UTC) + timedelta(minutes=monitor.check_interval_mins)
+
 
 async def check_all_monitors():
     """Fetches all monitors from DB and runs checks concurrently."""
