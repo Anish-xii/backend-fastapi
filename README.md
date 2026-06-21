@@ -19,6 +19,8 @@ PulseCheck is a production-grade infrastructure monitoring backend built with Py
 * **Async Networking:** `httpx`, `asyncio`, native `ssl` & `socket` libraries
 * **Security:** `passlib` (Bcrypt hashing), `python-jose` (JWT)
 
+## Data Models
+<img width="2270" height="1608" alt="supabase-schema-iygathrgkkvltnppgssn" src="https://github.com/user-attachments/assets/e9e82a91-fe7c-43db-afd6-dad45b24571a" />
 
 ## How to Run Locally
 
