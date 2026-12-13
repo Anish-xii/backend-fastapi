@@ -2,16 +2,17 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 from sqlalchemy.orm import DeclarativeBase
 from app.config import settings
 
-engine = create_async_engine(settings.DATABASE_URL, echo=True)
+# Async SQLAlchemy engine & session factory (set echo=True locally to debug raw SQL)
+engine = create_async_engine(settings.DATABASE_URL, echo=False)
 AsyncSessionLocal = async_sessionmaker(bind=engine, expire_on_commit=False)
 
+
 class Base(DeclarativeBase):
+    """Base class inherited by all SQLAlchemy ORM models."""
     pass
 
-# Dependency injection for route handlers
-async def get_db():
+
+async def get_db() -> AsyncSession:
+    """FastAPI dependency that provides a scoped async DB session per request."""
     async with AsyncSessionLocal() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
+        yield session
