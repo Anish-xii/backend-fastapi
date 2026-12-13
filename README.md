@@ -39,7 +39,6 @@ PulseCheck is a lightweight backend service that watches your websites and APIs 
 ---
 
 ## Project Structure
-
 ```text
 backend-fastapi/
 ├── app/
@@ -53,7 +52,7 @@ backend-fastapi/
 │   └── config.py      # Environment variable configuration
 ├── requirements.txt
 └── README.md
-
+```
 ---
 
 ## API Overview
@@ -74,7 +73,7 @@ backend-fastapi/
 | `GET` | `/monitors/{id}/incidents` | View downtime incident history and root causes |
 
 ---
-```
+
 ## Running Locally
 
 **1. Clone the repository**
@@ -82,7 +81,7 @@ backend-fastapi/
 ```bash
 git clone [https://github.com/Anish-xii/backend-fastapi.git](https://github.com/Anish-xii/backend-fastapi.git)
 cd backend-fastapi
-
+```
 
 
 **2. Create and activate a virtual environment**
@@ -91,8 +90,8 @@ cd backend-fastapi
 python -m venv .venv
 source .venv/bin/activate        # macOS / Linux
 # .venv\Scripts\activate         # Windows
-
 ```
+
 
 **3. Install dependencies**
 
