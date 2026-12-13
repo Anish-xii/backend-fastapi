@@ -101,11 +101,11 @@ async def check_due_monitors() -> None:
         if not due_monitors:
             return
 
-        async with httpx.AsyncClient() as client:
+        headers = {"User-Agent": "PulseCheckMonitor/1.0 (+https://pulse-chk.vercel.app)"}
+        async with httpx.AsyncClient(headers=headers) as client:
             await asyncio.gather(*(ping_url(client, monitor, db) for monitor in due_monitors))
 
         await db.commit()
-
 
 async def start_scheduler() -> None:
     """Background loop that checks for due monitors every 60 seconds."""
