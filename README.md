@@ -15,7 +15,7 @@ PulseCheck is a lightweight backend service that watches your websites and APIs 
 
 > **Quick Demo Login** *(use these credentials on the live dashboard to explore pre-configured monitors without signing up)*:
 > * **Email:** `demo@pulsecheck.dev`
-> * **Password:** `DemoPass123!`
+> * **Password:** `superNot_strong1221@`
 
 ---
 
@@ -74,7 +74,7 @@ backend-fastapi/
 | `GET` | `/monitors/{id}/incidents` | View downtime incident history and root causes |
 
 ---
-
+```
 ## Running Locally
 
 **1. Clone the repository**
@@ -83,7 +83,7 @@ backend-fastapi/
 git clone [https://github.com/Anish-xii/backend-fastapi.git](https://github.com/Anish-xii/backend-fastapi.git)
 cd backend-fastapi
 
-```
+
 
 **2. Create and activate a virtual environment**
 
