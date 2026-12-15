@@ -118,10 +118,3 @@ uvicorn app.main:app --reload
 ```
 
 Once running, open `http://localhost:8000/docs` to test endpoints interactively.
-
----
-### Two Quick Heads-Up Before You Push
-1. **Register the demo account:** Once you push and deploy, hit `POST /auth/register` on your live `/docs` page with `demo@pulsecheck.dev` / `DemoPass123!` and add 1–2 monitors (like `[https://komodohub.vercel.app/](https://komodohub.vercel.app/)...`) so anyone testing those credentials sees live charts immediately.
-2. **Watch out when deploying FastAPI background workers on Vercel:** Vercel runs Python apps as **serverless functions**—meaning the container freezes/shuts down seconds after answering an HTTP request, which stops infinite `while True:` loops (`start_scheduler()`) from running continuously.
-   * If you want the **background worker to keep pinging 24/7** without sleeping, keep the backend on a persistent container host (like **Render**, **Railway**, or **Fly.io**—and monitor your own Render URL with PulseCheck to prevent cold starts!), OR trigger a `/cron/ping` endpoint via **Vercel Cron Jobs** / **GitHub Actions** every few minutes if you move to Vercel.
-
