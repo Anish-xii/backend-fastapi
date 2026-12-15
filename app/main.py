@@ -18,6 +18,8 @@ from app.schemas import (
 )
 from app.worker import start_scheduler, start_retention_scheduler
 
+DEMO_EMAIL = "demo@pulsecheck.dev"
+
 
 # ==========================================
 # APP LIFESPAN & MIDDLEWARE
@@ -108,6 +110,9 @@ async def update_password(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.email == DEMO_EMAIL:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Demo account password cannot be changed")
+
     if not verify_password(password_in.current_password, current_user.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Incorrect current password")
 
@@ -169,8 +174,12 @@ async def update_monitor(
 @app.delete("/monitors/{monitor_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_monitor(
     monitor: Monitor = Depends(get_user_monitor),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if current_user.email == DEMO_EMAIL:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Demo monitors cannot be deleted")
+
     await db.delete(monitor)
     await db.commit()
     return None
