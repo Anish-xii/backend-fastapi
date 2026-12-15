@@ -13,7 +13,7 @@ PulseCheck is a lightweight backend service that watches your websites and APIs 
 * **Live Dashboard:** [https://pulse-chk.vercel.app](https://pulse-chk.vercel.app)
 * **Interactive API Docs (Swagger):** [https://pulsecheck-api-nmv6.onrender.com/docs](https://pulsecheck-api-nmv6.onrender.com/docs)
 
-> **Quick Demo Login** *(use these credentials on the live dashboard to explore pre-configured monitors without signing up)*:
+> **📍Quick Demo Login** *(use these credentials on the live dashboard to explore pre-configured monitors without signing up)*:
 > * **Email:** `demo@pulsecheck.dev`
 > * **Password:** `superNot_strong1221@`
 
